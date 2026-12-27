@@ -219,24 +219,38 @@
     function showAuth() { currentUser = null; $("appView").classList.add("hidden"); $("authView").classList.remove("hidden"); }
 
     $("loginBtn").onclick = async () => {
-      $("authMessage").textContent = "";
-      const {error} = await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-      $("authMessage").textContent = error ? error.message : "Вход выполнен.";
+      $("authMessage").textContent = "Проверяю данные для входа…";
+      try {
+        if (!supabase) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
+        const {error} = await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+        $("authMessage").textContent = error ? error.message : "Вход выполнен.";
+      } catch (e) { $("authMessage").textContent = e.message || "Не удалось выполнить вход."; }
     };
     $("signupBtn").onclick = async () => {
-      $("authMessage").textContent = "";
-      const {data,error} = await supabase.auth.signUp({email:$("email").value.trim(),password:$("password").value});
-      $("authMessage").textContent = error ? error.message : (data.session ? "Аккаунт создан." : "Проверь почту и подтверди регистрацию.");
+      $("authMessage").textContent = "Создаю аккаунт…";
+      try {
+        if (!supabase) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
+        const {data,error} = await supabase.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+        $("authMessage").textContent = error ? error.message : (data.session ? "Аккаунт создан." : "Проверь почту и подтверди регистрацию.");
+      } catch (e) { $("authMessage").textContent = e.message || "Не удалось создать аккаунт."; }
     };
     $("logoutBtn").onclick = async () => { if(channel) await supabase.removeChannel(channel); await supabase.auth.signOut(); showAuth(); };
 
-    if (SUPABASE_URL.startsWith("https://") && SUPABASE_ANON_KEY.startsWith("ey")) {
-      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth());
-      supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
-    } else {
-      $("authMessage").textContent = "Сначала подключи облачное хранилище по инструкции README.";
+    if (!SUPABASE_URL.startsWith("https://") || !SUPABASE_ANON_KEY.startsWith("ey")) {
+      $("authMessage").textContent = "Не настроено подключение к облачному хранилищу.";
       $("loginBtn").disabled = true; $("signupBtn").disabled = true;
+    } else if (!window.supabase || typeof window.supabase.createClient !== "function") {
+      $("authMessage").textContent = "Не загрузилась библиотека входа. Проверь интернет-соединение и обнови страницу.";
+    } else {
+      try {
+        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
+          $("authMessage").textContent = "Ошибка подключения: " + e.message;
+        });
+        supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
+      } catch (e) {
+        $("authMessage").textContent = "Ошибка запуска приложения: " + e.message;
+      }
     }
   </script>
 </body>
