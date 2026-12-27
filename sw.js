@@ -1,4 +1,4 @@
-const CACHE = 'wishes-shell-v5';
+const CACHE = 'wishes-shell-v6';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
