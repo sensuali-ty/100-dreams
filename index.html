@@ -248,7 +248,7 @@
             $("authMessage").textContent = "Библиотека входа загрузилась некорректно. Проверь блокировщик рекламы или сеть.";
             return;
           }
-          supabase = window.window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          dbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
           $("authMessage").textContent = "Можно войти или создать аккаунт.";
           dbClient.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
             $("authMessage").textContent = "Ошибка подключения: " + e.message;
