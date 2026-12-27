@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ef">
+  <meta name="description" content="Личный блокнот из 100 желаний">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <title>100 желаний</title>
+  <style>
+    :root{--paper:#f7f5ef;--ink:#292923;--muted:#99988f;--line:#e6e2d8;--green:#62836e;--green-soft:#e8efe8;--white:#fffefa}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--paper);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    button,input{font:inherit}
+    .wrap{max-width:720px;margin:0 auto;padding:30px 22px 70px}
+    header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:25px}
+    h1{font-family:Georgia,serif;font-weight:400;font-size:35px;letter-spacing:-1.2px;margin:0 0 7px}
+    .sub{font-size:13px;color:var(--muted)}
+    .sync{font-size:11px;color:var(--green);padding-top:9px;white-space:nowrap}
+    .progress-card{background:var(--white);border:1px solid var(--line);border-radius:14px;padding:16px 17px;margin-bottom:28px}
+    .stats{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:11px}
+    .stats strong{font-size:20px;font-weight:500}
+    .stats span{font-size:12px;color:var(--muted)}
+    .track{height:4px;background:#eeece5;border-radius:9px;overflow:hidden}
+    .fill{height:100%;width:0;background:var(--green);transition:width .2s}
+    .section-label{font-size:10px;letter-spacing:1.5px;color:var(--muted);margin:0 0 9px}
+    .list{border-top:1px solid var(--line)}
+    .wish{display:grid;grid-template-columns:30px minmax(0,1fr) 30px;gap:9px;align-items:center;min-height:53px;border:1px solid transparent;border-bottom-color:var(--line);border-radius:7px;padding:3px 8px;margin:2px -8px;transition:background .18s,border-color .18s}
+    .wish:nth-child(even){background:rgba(231,228,218,.34)}
+    .wish:focus-within{background:#fffefa;border-color:#d9dfd5;box-shadow:0 0 0 2px rgba(98,131,110,.07)}
+    .num{font-size:11px;color:#aaa79e;font-variant-numeric:tabular-nums;text-align:left}
+    .wish input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font-size:14px;padding:12px 0;min-width:0}
+    .wish input::placeholder{color:#c1beb5}
+    .wish input:focus{color:#263d2d}
+    .done-btn{width:28px;height:28px;border:1px solid #d8d5cc;border-radius:50%;background:rgba(255,255,255,.45);color:transparent;display:grid;place-items:center;cursor:pointer;font-size:15px;transition:all .18s}
+    .done-btn:focus-visible,.done-btn:hover{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+    .completed{margin-top:35px}
+    .completed .wish{background:rgba(224,235,224,.58);border-bottom-color:#dce6dc}
+    .completed .wish:nth-child(even){background:rgba(211,227,213,.72)}
+    .completed .wish input{text-decoration:line-through;color:#718075}
+    .completed .num{color:#829487}
+    .completed .done-btn{background:#dce9dd;border-color:#78947e;color:#4e7659;cursor:default}
+    .date{font-size:10px;color:#849187;white-space:nowrap}
+    .empty-note{font-size:12px;color:var(--muted);padding:14px 0}
+    .auth{max-width:390px;margin:10vh auto;padding:28px 22px;background:var(--white);border:1px solid var(--line);border-radius:16px}
+    .auth h2{font:400 28px Georgia,serif;margin:0 0 8px}
+    .auth p{font-size:13px;line-height:1.5;color:var(--muted);margin:0 0 22px}
+    .auth input{display:block;width:100%;padding:13px 12px;border:1px solid var(--line);border-radius:8px;background:#fffefa;margin:10px 0;color:var(--ink)}
+    .primary{width:100%;border:0;border-radius:8px;background:var(--green);color:white;padding:13px;margin-top:8px;cursor:pointer}
+    .secondary{width:100%;border:0;background:transparent;color:var(--muted);padding:12px;cursor:pointer;font-size:12px}
+    .message{font-size:12px;color:var(--green);min-height:18px;margin-top:10px}
+    .hidden{display:none!important}
+    .toolbar{display:flex;justify-content:flex-end;margin:-12px 0 15px}
+    .logout{border:0;background:transparent;color:var(--muted);font-size:11px;text-decoration:underline;cursor:pointer}
+    footer{font-size:10px;color:#b2afa6;text-align:center;margin-top:45px}
+    @media(max-width:480px){.wrap{padding:25px 17px 55px}h1{font-size:32px}.wish{grid-template-columns:25px 1fr 29px}.wish input{font-size:13px}}
+  </style>
+</head>
+<body>
+  <main id="authView" class="auth">
+    <h2>100 желаний</h2>
+    <p>Твой личный блокнот. Войди с одного и того же аккаунта на обоих устройствах — список будет общим.</p>
+    <input id="email" type="email" autocomplete="email" placeholder="Электронная почта">
+    <input id="password" type="password" autocomplete="current-password" placeholder="Пароль (не менее 6 символов)">
+    <button id="loginBtn" class="primary">Войти</button>
+    <button id="signupBtn" class="secondary">Создать аккаунт</button>
+    <div id="authMessage" class="message"></div>
+  </main>
+
+  <div id="appView" class="wrap hidden">
+    <header>
+      <div><h1>100 желаний</h1><div class="sub">Место для того, что хочется прожить</div></div>
+      <div id="syncStatus" class="sync">● синхронизировано</div>
+    </header>
+    <div class="toolbar"><button id="logoutBtn" class="logout">Выйти из аккаунта</button></div>
+    <section class="progress-card">
+      <div class="stats"><strong id="doneCount">0 исполнено</strong><span id="activeCount">100 активных строк</span></div>
+      <div class="track"><div id="progressFill" class="fill"></div></div>
+    </section>
+    <section>
+      <p class="section-label">МОИ ЖЕЛАНИЯ</p>
+      <div id="activeList" class="list"></div>
+    </section>
+    <section class="completed">
+      <p class="section-label">ИСПОЛНЕНО</p>
+      <div id="completedList" class="list"></div>
+      <div id="completedEmpty" class="empty-note">Здесь появятся желания, которые уже исполнились.</div>
+    </section>
+    <footer>Изменения сохраняются автоматически</footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
+
+    // Добавь URL и anon key своего проекта Supabase после настройки по инструкции README.
+    const SUPABASE_URL = "YOUR_SUPABASE_URL";
+    const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
+
+    const initialWishes = [
+      "Концерт Loboda февраль Вильнюс",
+      "Концерт Imany 22 апреля Рига",
+      "Взять на содержание ежегодное через Раду с карты Латвии девочку с заработанных там",
+      "L'occitane духи 50 ml 1 шт и лосьон",
+      "Шубка Эми и мне",
+      "Девушка, которой захочется помогать финансово в моменты встреч",
+      "Девушка, для которой захочется все красиво, ярко и качественно организовывать",
+      "Побывать в Турции своим ходом и увидеть ее природу сполна, насладиться.",
+      "Побывать в Марокко и арендовать там машину, чтобы увидеть больше пустыни. Или в тур по пустыне поехать там.",
+      "Зимняя куртка",
+      "Hoco демисезон кроссовки нам обеим",
+      "Покраситься в блонд в салоне",
+      "Тату бус фламинго подвести",
+      "Тату бус новый фламинго",
+      "Тату бус на животике",
+      "Тату Эми змея поедающая хвост",
+      "Кроссовер менее 10 лет б/у",
+      "Сережки нам",
+      "Посетить Мексику",
+      "Посетить Португалию и поесть их еду",
+      "Посетить Испанию пару городов",
+      "Семинар/обучение телесной практике в не русскоговорящей стране"
+    ];
+
+    const $ = id => document.getElementById(id);
+    let supabase, currentUser, board, channel, saveTimer, applyingRemote = false;
+
+    function blankWish() { return { id: crypto.randomUUID(), text: "", done: false, completed_at: null }; }
+    function freshBoard() {
+      const active = initialWishes.map(text => ({id:crypto.randomUUID(),text,done:false,completed_at:null}));
+      while (active.length < 100) active.push(blankWish());
+      return { wishes: active };
+    }
+    function activeItems() { return board.wishes.filter(w => !w.done); }
+    function completedItems() { return board.wishes.filter(w => w.done).sort((a,b) => (b.completed_at||"").localeCompare(a.completed_at||"")); }
+
+    function render() {
+      const active = activeItems(), completed = completedItems();
+      $("activeList").innerHTML = "";
+      $("completedList").innerHTML = "";
+      active.forEach((w,i) => $("activeList").appendChild(makeRow(w, i+1, false)));
+      completed.forEach((w,i) => $("completedList").appendChild(makeRow(w, i+1, true)));
+      $("completedEmpty").classList.toggle("hidden", completed.length > 0);
+      $("doneCount").textContent = `${completed.length} исполнено`;
+      $("activeCount").textContent = `${active.length} активных строк`;
+      $("progressFill").style.width = `${Math.min(100, completed.length)}%`;
+    }
+
+    function makeRow(w, number, done) {
+      const row = document.createElement("div"); row.className = "wish";
+      const num = document.createElement("div"); num.className = "num"; num.textContent = String(number).padStart(2,"0");
+      const input = document.createElement("input");
+      input.type = "text"; input.value = w.text; input.placeholder = "Записать желание…";
+      input.setAttribute("aria-label", `Желание ${number}`);
+      input.disabled = done;
+      if (!done) input.addEventListener("input", () => { w.text = input.value; scheduleSave(); });
+      const btn = document.createElement("button"); btn.className = "done-btn";
+      btn.textContent = done ? "✓" : " ";
+      btn.title = done ? "Исполнено" : "Отметить исполненным";
+      btn.setAttribute("aria-label", btn.title);
+      if (!done) btn.addEventListener("click", () => completeWish(w.id));
+      if (done && w.completed_at) {
+        const content = document.createElement("div");
+        content.style.minWidth = "0";
+        const date = document.createElement("div"); date.className = "date";
+        date.textContent = "Исполнено " + new Date(w.completed_at).toLocaleDateString("ru-RU");
+        content.append(input, date);
+        row.append(num, content, btn);
+      } else row.append(num,input,btn);
+      return row;
+    }
+
+    async function completeWish(id) {
+      const w = board.wishes.find(x => x.id === id);
+      if (!w || !w.text.trim()) { alert("Сначала впиши желание."); return; }
+      if (!confirm(`Подтвердить исполнение желания?\n\n«${w.text}»`)) return;
+      w.done = true; w.completed_at = new Date().toISOString();
+      board.wishes.push(blankWish());
+      render(); await saveBoard();
+    }
+
+    function scheduleSave() {
+      $("syncStatus").textContent = "● сохраняю…";
+      clearTimeout(saveTimer); saveTimer = setTimeout(saveBoard, 650);
+    }
+    async function saveBoard() {
+      if (!currentUser || applyingRemote) return;
+      $("syncStatus").textContent = "● сохраняю…";
+      const { error } = await supabase.from("wish_boards").upsert({
+        user_id: currentUser.id, data: board, updated_at: new Date().toISOString()
+      }, { onConflict: "user_id" });
+      $("syncStatus").textContent = error ? "● ошибка синхронизации" : "● синхронизировано";
+      if (error) console.error(error);
+    }
+
+    async function loadBoard() {
+      const { data, error } = await supabase.from("wish_boards").select("data").eq("user_id", currentUser.id).maybeSingle();
+      if (error) throw error;
+      if (data?.data?.wishes) board = data.data;
+      else { board = freshBoard(); await saveBoard(); }
+      render();
+      if (channel) await supabase.removeChannel(channel);
+      channel = supabase.channel("wish-board-"+currentUser.id)
+        .on("postgres_changes", {event:"UPDATE",schema:"public",table:"wish_boards",filter:"user_id=eq."+currentUser.id}, payload => {
+          if (payload.new?.data?.wishes) {
+            applyingRemote = true; board = payload.new.data; render(); applyingRemote = false;
+            $("syncStatus").textContent = "● синхронизировано";
+          }
+        }).subscribe();
+    }
+
+    async function showApp(session) {
+      currentUser = session.user;
+      $("authView").classList.add("hidden"); $("appView").classList.remove("hidden");
+      try { await loadBoard(); }
+      catch(e) { $("syncStatus").textContent = "● не удалось загрузить"; alert("Не удалось загрузить список. Проверь подключение и настройки Supabase."); console.error(e); }
+    }
+    function showAuth() { currentUser = null; $("appView").classList.add("hidden"); $("authView").classList.remove("hidden"); }
+
+    $("loginBtn").onclick = async () => {
+      $("authMessage").textContent = "";
+      const {error} = await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+      $("authMessage").textContent = error ? error.message : "Вход выполнен.";
+    };
+    $("signupBtn").onclick = async () => {
+      $("authMessage").textContent = "";
+      const {data,error} = await supabase.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+      $("authMessage").textContent = error ? error.message : (data.session ? "Аккаунт создан." : "Проверь почту и подтверди регистрацию.");
+    };
+    $("logoutBtn").onclick = async () => { if(channel) await supabase.removeChannel(channel); await supabase.auth.signOut(); showAuth(); };
+
+    if (SUPABASE_URL.startsWith("https://") && SUPABASE_ANON_KEY.startsWith("ey")) {
+      supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth());
+      supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
+    } else {
+      $("authMessage").textContent = "Сначала подключи облачное хранилище по инструкции README.";
+      $("loginBtn").disabled = true; $("signupBtn").disabled = true;
+    }
+  </script>
+</body>
+</html>
