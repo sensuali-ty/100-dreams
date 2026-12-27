@@ -61,11 +61,13 @@
   <main id="authView" class="auth">
     <h2>100 желаний</h2>
     <p>Твой личный блокнот. Войди с одного и того же аккаунта на обоих устройствах — список будет общим.</p>
-    <input id="email" type="email" autocomplete="email" placeholder="Электронная почта">
-    <input id="password" type="password" autocomplete="current-password" placeholder="Пароль (не менее 6 символов)">
-    <button id="loginBtn" class="primary">Войти</button>
-    <button id="signupBtn" class="secondary">Создать аккаунт</button>
-    <div id="authMessage" class="message"></div>
+    <form id="authForm" novalidate>
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="Электронная почта" required>
+      <input id="password" name="password" type="password" autocomplete="new-password" placeholder="Пароль (не менее 6 символов)" minlength="6" required>
+      <button id="loginBtn" class="primary" type="button">Войти</button>
+      <button id="signupBtn" class="secondary" type="button">Создать аккаунт</button>
+    </form>
+    <div id="authMessage" class="message" role="status" aria-live="polite"></div>
   </main>
 
   <div id="appView" class="wrap hidden">
@@ -217,22 +219,50 @@
     }
     function showAuth() { currentUser = null; $("appView").classList.add("hidden"); $("authView").classList.remove("hidden"); }
 
-    $("loginBtn").onclick = async () => {
-      $("authMessage").textContent = "Проверяю данные для входа…";
+    function readCredentials() {
+      const form = $("authForm");
+      const email = String(form.elements.namedItem("email").value || "").trim();
+      const password = String(form.elements.namedItem("password").value || "");
+      if (!email) throw new Error("Введи электронную почту.");
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Проверь адрес электронной почты.");
+      if (!password) throw new Error("Введи пароль.");
+      if (password.length < 6) throw new Error("Пароль должен содержать не менее 6 символов.");
+      return { email, password };
+    }
+
+    $("loginBtn").addEventListener("click", async () => {
+      $("authMessage").textContent = "";
       try {
-        if (!dbClient) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
-        const {error} = await dbClient.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-        $("authMessage").textContent = error ? error.message : "Вход выполнен.";
-      } catch (e) { $("authMessage").textContent = e.message || "Не удалось выполнить вход."; }
-    };
-    $("signupBtn").onclick = async () => {
-      $("authMessage").textContent = "Создаю аккаунт…";
+        if (!dbClient) throw new Error("Подключение ещё загружается. Подожди несколько секунд и попробуй снова.");
+        const credentials = readCredentials();
+        $("authMessage").textContent = "Проверяю данные для входа…";
+        const { data, error } = await dbClient.auth.signInWithPassword(credentials);
+        if (error) throw error;
+        if (data.session) await showApp(data.session);
+        $("authMessage").textContent = data.session ? "Вход выполнен." : "Не удалось получить сессию. Попробуй ещё раз.";
+      } catch (e) {
+        $("authMessage").textContent = e.message || "Не удалось выполнить вход.";
+        console.error("Sign-in error:", e);
+      }
+    });
+
+    $("signupBtn").addEventListener("click", async () => {
+      $("authMessage").textContent = "";
       try {
-        if (!dbClient) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
-        const {data,error} = await dbClient.auth.signUp({email:$("email").value.trim(),password:$("password").value});
-        $("authMessage").textContent = error ? error.message : (data.session ? "Аккаунт создан." : "Проверь почту и подтверди регистрацию.");
-      } catch (e) { $("authMessage").textContent = e.message || "Не удалось создать аккаунт."; }
-    };
+        if (!dbClient) throw new Error("Подключение ещё загружается. Подожди несколько секунд и попробуй снова.");
+        const credentials = readCredentials();
+        $("authMessage").textContent = "Создаю аккаунт…";
+        const { data, error } = await dbClient.auth.signUp(credentials);
+        if (error) throw error;
+        $("authMessage").textContent = data.session
+          ? "Аккаунт создан. Открываю блокнот…"
+          : "Письмо для подтверждения отправлено. Проверь входящие и папку «Спам».";
+        if (data.session) await showApp(data.session);
+      } catch (e) {
+        $("authMessage").textContent = e.message || "Не удалось создать аккаунт.";
+        console.error("Sign-up error:", e);
+      }
+    });
     $("logoutBtn").onclick = async () => { if(channel) await dbClient.removeChannel(channel); await dbClient.auth.signOut(); showAuth(); };
 
     if (!SUPABASE_URL.startsWith("https://") || !SUPABASE_ANON_KEY.startsWith("ey")) {
