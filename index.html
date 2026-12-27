@@ -90,7 +90,6 @@
     <footer>Изменения сохраняются автоматически</footer>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
 
@@ -239,18 +238,30 @@
     if (!SUPABASE_URL.startsWith("https://") || !SUPABASE_ANON_KEY.startsWith("ey")) {
       $("authMessage").textContent = "Не настроено подключение к облачному хранилищу.";
       $("loginBtn").disabled = true; $("signupBtn").disabled = true;
-    } else if (!window.supabase || typeof window.supabase.createClient !== "function") {
-      $("authMessage").textContent = "Не загрузилась библиотека входа. Проверь интернет-соединение и обнови страницу.";
     } else {
-      try {
-        supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
-          $("authMessage").textContent = "Ошибка подключения: " + e.message;
-        });
-        supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
-      } catch (e) {
-        $("authMessage").textContent = "Ошибка запуска приложения: " + e.message;
-      }
+      $("authMessage").textContent = "Загружаю подключение…";
+      const library = document.createElement("script");
+      library.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+      library.onload = () => {
+        try {
+          if (!window.supabase || typeof window.supabase.createClient !== "function") {
+            $("authMessage").textContent = "Библиотека входа загрузилась некорректно. Проверь блокировщик рекламы или сеть.";
+            return;
+          }
+          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          $("authMessage").textContent = "Можно войти или создать аккаунт.";
+          supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
+            $("authMessage").textContent = "Ошибка подключения: " + e.message;
+          });
+          supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
+        } catch (e) {
+          $("authMessage").textContent = "Ошибка запуска приложения: " + e.message;
+        }
+      };
+      library.onerror = () => {
+        $("authMessage").textContent = "Не удалось загрузить библиотеку входа. Проверь интернет или блокировщик рекламы.";
+      };
+      document.head.appendChild(library);
     }
   </script>
 </body>
