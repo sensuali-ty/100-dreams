@@ -123,7 +123,7 @@
     ];
 
     const $ = id => document.getElementById(id);
-    let supabase, currentUser, board, channel, saveTimer, applyingRemote = false;
+    let dbClient, currentUser, board, channel, saveTimer, applyingRemote = false;
 
     function blankWish() { return { id: crypto.randomUUID(), text: "", done: false, completed_at: null }; }
     function freshBoard() {
@@ -186,7 +186,7 @@
     async function saveBoard() {
       if (!currentUser || applyingRemote) return;
       $("syncStatus").textContent = "● сохраняю…";
-      const { error } = await supabase.from("wish_boards").upsert({
+      const { error } = await dbClient.from("wish_boards").upsert({
         user_id: currentUser.id, data: board, updated_at: new Date().toISOString()
       }, { onConflict: "user_id" });
       $("syncStatus").textContent = error ? "● ошибка синхронизации" : "● синхронизировано";
@@ -194,13 +194,13 @@
     }
 
     async function loadBoard() {
-      const { data, error } = await supabase.from("wish_boards").select("data").eq("user_id", currentUser.id).maybeSingle();
+      const { data, error } = await dbClient.from("wish_boards").select("data").eq("user_id", currentUser.id).maybeSingle();
       if (error) throw error;
       if (data?.data?.wishes) board = data.data;
       else { board = freshBoard(); await saveBoard(); }
       render();
-      if (channel) await supabase.removeChannel(channel);
-      channel = supabase.channel("wish-board-"+currentUser.id)
+      if (channel) await dbClient.removeChannel(channel);
+      channel = dbClient.channel("wish-board-"+currentUser.id)
         .on("postgres_changes", {event:"UPDATE",schema:"public",table:"wish_boards",filter:"user_id=eq."+currentUser.id}, payload => {
           if (payload.new?.data?.wishes) {
             applyingRemote = true; board = payload.new.data; render(); applyingRemote = false;
@@ -220,20 +220,20 @@
     $("loginBtn").onclick = async () => {
       $("authMessage").textContent = "Проверяю данные для входа…";
       try {
-        if (!supabase) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
-        const {error} = await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
+        if (!dbClient) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
+        const {error} = await dbClient.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
         $("authMessage").textContent = error ? error.message : "Вход выполнен.";
       } catch (e) { $("authMessage").textContent = e.message || "Не удалось выполнить вход."; }
     };
     $("signupBtn").onclick = async () => {
       $("authMessage").textContent = "Создаю аккаунт…";
       try {
-        if (!supabase) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
-        const {data,error} = await supabase.auth.signUp({email:$("email").value.trim(),password:$("password").value});
+        if (!dbClient) throw new Error("Не загрузилось подключение к облачному сервису. Обнови страницу через Ctrl + Shift + R.");
+        const {data,error} = await dbClient.auth.signUp({email:$("email").value.trim(),password:$("password").value});
         $("authMessage").textContent = error ? error.message : (data.session ? "Аккаунт создан." : "Проверь почту и подтверди регистрацию.");
       } catch (e) { $("authMessage").textContent = e.message || "Не удалось создать аккаунт."; }
     };
-    $("logoutBtn").onclick = async () => { if(channel) await supabase.removeChannel(channel); await supabase.auth.signOut(); showAuth(); };
+    $("logoutBtn").onclick = async () => { if(channel) await dbClient.removeChannel(channel); await dbClient.auth.signOut(); showAuth(); };
 
     if (!SUPABASE_URL.startsWith("https://") || !SUPABASE_ANON_KEY.startsWith("ey")) {
       $("authMessage").textContent = "Не настроено подключение к облачному хранилищу.";
@@ -248,12 +248,12 @@
             $("authMessage").textContent = "Библиотека входа загрузилась некорректно. Проверь блокировщик рекламы или сеть.";
             return;
           }
-          supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          supabase = window.window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
           $("authMessage").textContent = "Можно войти или создать аккаунт.";
-          supabase.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
+          dbClient.auth.getSession().then(({data}) => data.session ? showApp(data.session) : showAuth()).catch(e => {
             $("authMessage").textContent = "Ошибка подключения: " + e.message;
           });
-          supabase.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
+          dbClient.auth.onAuthStateChange((_event, session) => { if(session && !currentUser) showApp(session); });
         } catch (e) {
           $("authMessage").textContent = "Ошибка запуска приложения: " + e.message;
         }
