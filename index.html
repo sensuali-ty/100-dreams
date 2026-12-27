@@ -224,7 +224,7 @@
       const email = String(form.elements.namedItem("email").value || "").trim();
       const password = String(form.elements.namedItem("password").value || "");
       if (!email) throw new Error("Введи электронную почту.");
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw new Error("Проверь адрес электронной почты.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Проверь адрес электронной почты.");
       if (!password) throw new Error("Введи пароль.");
       if (password.length < 6) throw new Error("Пароль должен содержать не менее 6 символов.");
       return { email, password };
